@@ -7,6 +7,11 @@
     if nativeFocused?.parent is MacosPopupWindowsContainer {
         return
     }
+    // Clicking a sticky window that lives on another workspace must not switch workspaces
+    if let nativeFocused, nativeFocused.isEffectivelySticky, nativeFocused.visualWorkspace != focus.workspace {
+        lastKnownNativeFocusedWindowId = nativeFocused.windowId
+        return
+    }
     if nativeFocused?.windowId != lastKnownNativeFocusedWindowId {
         _ = nativeFocused?.focusWindow()
         lastKnownNativeFocusedWindowId = nativeFocused?.windowId

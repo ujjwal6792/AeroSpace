@@ -13,6 +13,9 @@ open class Window: TreeNode, Hashable {
     var isFullscreen: Bool = false
     var noOuterGapsInFullscreen: Bool = false
     var layoutReason: LayoutReason = .standard
+    var isSticky: Bool = false // Set by 'layout sticky'
+    /// Sticky windows stay visible on every workspace. Only floating windows can be sticky
+    @MainActor var isEffectivelySticky: Bool { isSticky && parent is FloatingWindowsContainer }
 
     @MainActor
     init(id: UInt32, _ app: any AbstractApp, lastFloatingSize: CGSize?, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) {

@@ -347,4 +347,63 @@ final class LayoutCommandTest: XCTestCase {
         assertEquals(result.exitCode.rawValue, 0)
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2)]))
     }
+
+    func testParseSticky() {
+        assertNil(parseCommand("layout sticky").errorOrNil)
+        assertNil(parseCommand("layout floating sticky").errorOrNil)
+        testParseCommandFail(
+            "layout --root sticky",
+            msg: "layout command: --root and tiling|floating are incompatible",
+            exitCode: 2,
+        )
+    }
+
+    func testSticky_togglesFloatingWindow() async {
+        let workspace = Workspace.get(byName: name)
+        let window = TestWindow.new(id: 1, parent: workspace.floatingWindowsContainer)
+        assertTrue(window.focusWindow())
+
+        assertEquals(await parseCommand("layout sticky").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode.rawValue, 0)
+        assertTrue(window.isEffectivelySticky)
+
+        assertEquals(await parseCommand("layout sticky").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode.rawValue, 0)
+        assertFalse(window.isSticky)
+    }
+
+    func testSticky_tilingWindow_fails() async {
+        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: name).rootTilingContainer)
+        assertTrue(window.focusWindow())
+
+        let result = await parseCommand("layout sticky").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(result.exitCode.rawValue, 2)
+        assertEquals(result.stderr, ["Only floating windows can be sticky. Tip: run 'layout floating' first"])
+        assertFalse(window.isSticky)
+    }
+
+    func testLayoutTiling_clearsSticky() async {
+        let workspace = Workspace.get(byName: name)
+        let window = TestWindow.new(id: 1, parent: workspace.floatingWindowsContainer)
+        assertTrue(window.focusWindow())
+        window.isSticky = true
+
+        await parseCommand("layout tiling").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .h_tiles([.window(1)]))
+        assertFalse(window.isSticky)
+    }
+
+    func testFocusingStickyWindowOnAnotherWorkspace_keepsWorkspace() {
+        let sticky = TestWindow.new(id: 101, parent: Workspace.get(byName: "a").floatingWindowsContainer)
+        sticky.isSticky = true
+        let regular = TestWindow.new(id: 102, parent: Workspace.get(byName: "a").floatingWindowsContainer)
+        let b = Workspace.get(byName: "b")
+        TestWindow.new(id: 103, parent: b.rootTilingContainer)
+        assertTrue(b.focusWorkspace())
+
+        updateFocusCache(sticky)
+        assertEquals(focus.workspace, b)
+
+        updateFocusCache(regular)
+        assertEquals(focus.workspace.name, "a")
+        assertEquals(focus.windowOrNil?.windowId, 102)
+    }
 }

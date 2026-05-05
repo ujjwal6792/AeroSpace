@@ -29,9 +29,9 @@ struct LayoutCommand: Command {
                 node = .tilingContainer(target.workspace.rootTilingContainer)
         }
 
-        let targetDescription = args.toggleBetween.val.first(where: { !node.matchesDescription($0) })
+        let targetDescription = args.toggleBetween.val.first(where: { !node.matchesDescription($0, target.windowOrNil) })
             ?? args.toggleBetween.val.first.orDie()
-        if node.matchesDescription(targetDescription) {
+        if node.matchesDescription(targetDescription, target.windowOrNil) {
             switch args.failIfNoop {
                 case true: return .fail
                 case false:
@@ -59,6 +59,7 @@ struct LayoutCommand: Command {
                 return changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, node: node)
             case .tiling:
                 guard let window = target.windowOrNil else { return .fail(io.err(noWindowIsFocused)) }
+                window.isSticky = false
                 switch node {
                     case .tilingContainer:
                         return .succ // Nothing to do
@@ -77,6 +78,17 @@ struct LayoutCommand: Command {
                 let workspace = target.workspace
                 window.bindAsFloatingWindow(to: workspace)
                 if let size = window.lastFloatingSize { window.setAxFrame(nil, size) }
+                return .succ
+            case .sticky:
+                guard let window = target.windowOrNil else { return .fail(io.err(noWindowIsFocused)) }
+                if window.isSticky {
+                    window.isSticky = false
+                } else {
+                    guard case .floatingWindowsContainer = node else {
+                        return .fail(io.err("Only floating windows can be sticky. Tip: run 'layout floating' first"))
+                    }
+                    window.isSticky = true
+                }
                 return .succ
         }
     }
@@ -101,7 +113,7 @@ struct LayoutCommand: Command {
 }
 
 extension ConventionalWindowParentCases {
-    fileprivate func matchesDescription(_ layout: LayoutCmdArgs.LayoutDescription) -> Bool {
+    fileprivate func matchesDescription(_ layout: LayoutCmdArgs.LayoutDescription, _ window: Window?) -> Bool {
         return switch layout {
             case .accordion:   tilingContainerOrNil?.layout == .accordion
             case .tiles:       tilingContainerOrNil?.layout == .tiles
@@ -113,6 +125,7 @@ extension ConventionalWindowParentCases {
             case .v_tiles:     tilingContainerOrNil.map { $0.layout == .tiles && $0.orientation == .v } == true
             case .tiling:      tilingContainerOrNil != nil
             case .floating:    floatingWindowsContainerOrNil != nil
+            case .sticky:      floatingWindowsContainerOrNil != nil && window?.isSticky == true
         }
     }
 }

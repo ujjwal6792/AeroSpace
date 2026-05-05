@@ -34,7 +34,7 @@ include::./util/workspace-flag-desc.adoc[]
 
 --root::
 Instead of the focused window, change the layout of the workspace tiling root node.
-When you use this flag, `tiling` and `floating` become invalid values for `<target-layout>`.
+When you use this flag, `tiling`, `floating` and `sticky` become invalid values for `<target-layout>`.
 
 --fail-if-noop::
 Exit with non-zero exit code if already in the requested layout.
@@ -50,6 +50,9 @@ Possible values:
 * `tiles|accordion` - Change tiling layout but preserve orientation
 * `horizontal|vertical` - Change orientation but preserve layout
 * `tiling|floating` - Toggle between floating/tiling mode
+* `sticky` - Toggle sticky mode of a floating window.
+Sticky windows stay visible on every workspace, and focusing them doesn't switch workspaces.
+`layout tiling` clears sticky mode
 +
 If several `<target-layout>` are supplied, then the first one that doesn't describe the currently active layout is applied.
 
