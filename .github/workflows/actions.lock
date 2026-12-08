@@ -9,6 +9,8 @@ workflows:
     '.github/workflows/label-incoming-prs.yml': []
     '.github/workflows/queue.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/release.yml':
+        - 'actions/checkout@v7.0.1'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
