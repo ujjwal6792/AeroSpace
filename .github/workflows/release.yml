@@ -35,6 +35,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0 # `git describe` needs the tags
+      - run: git fetch --tags --force https://github.com/nikitabobko/AeroSpace.git # The fork doesn't carry upstream tags
       - run: ./.github/gh-actions-runner-xcode-select.sh
       - run: brew install bash fish
       - run: HOMEBREW_DISABLE_LOAD_FORMULA=1 brew update # Needed for swiftly :(
@@ -84,9 +85,9 @@ jobs:
 
       - name: './build-release.sh'
         run: ./build-release.sh --build-version "${{ steps.version.outputs.version }}"
-      - run: cat ./.release/build-cli.log
+      - run: test ! -f ./.release/build-cli.log || cat ./.release/build-cli.log
         if: ${{ always() }}
-      - run: cat ./.release/build-app.log
+      - run: test ! -f ./.release/build-app.log || cat ./.release/build-app.log
         if: ${{ always() }}
       - name: Verify signature
         run: |
