@@ -358,7 +358,7 @@ final class LayoutCommandTest: XCTestCase {
         )
     }
 
-    func testSticky_togglesFloatingWindow() async {
+    func testSticky_makesFloatingWindowSticky() async {
         let workspace = Workspace.get(byName: name)
         let window = TestWindow.new(id: 1, parent: workspace.floatingWindowsContainer)
         assertTrue(window.focusWindow())
@@ -366,8 +366,22 @@ final class LayoutCommandTest: XCTestCase {
         assertEquals(await parseCommand("layout sticky").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode.rawValue, 0)
         assertTrue(window.isEffectivelySticky)
 
-        assertEquals(await parseCommand("layout sticky").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode.rawValue, 0)
+        let result = await parseCommand("layout sticky --fail-if-noop").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(result.exitCode.rawValue, 2)
+        assertTrue(window.isEffectivelySticky)
+    }
+
+    func testFloatingSticky_toggles() async {
+        let workspace = Workspace.get(byName: name)
+        let window = TestWindow.new(id: 1, parent: workspace.floatingWindowsContainer)
+        assertTrue(window.focusWindow())
+
+        await parseCommand("layout floating sticky").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertTrue(window.isEffectivelySticky)
+
+        await parseCommand("layout floating sticky").cmdOrDie.run(.defaultEnv, .emptyStdin)
         assertFalse(window.isSticky)
+        assertEquals(workspace.floatingWindows.map(\.windowId), [1])
     }
 
     func testSticky_tilingWindow_fails() async {

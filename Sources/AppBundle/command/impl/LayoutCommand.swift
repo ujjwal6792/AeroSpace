@@ -75,20 +75,19 @@ struct LayoutCommand: Command {
                 }
             case .floating:
                 guard let window = target.windowOrNil else { return .fail(io.err(noWindowIsFocused)) }
+                let wasSticky = window.isEffectivelySticky
+                window.isSticky = false
+                if wasSticky { return .succ } // Already floating
                 let workspace = target.workspace
                 window.bindAsFloatingWindow(to: workspace)
                 if let size = window.lastFloatingSize { window.setAxFrame(nil, size) }
                 return .succ
             case .sticky:
                 guard let window = target.windowOrNil else { return .fail(io.err(noWindowIsFocused)) }
-                if window.isSticky {
-                    window.isSticky = false
-                } else {
-                    guard case .floatingWindowsContainer = node else {
-                        return .fail(io.err("Only floating windows can be sticky. Tip: run 'layout floating' first"))
-                    }
-                    window.isSticky = true
+                guard case .floatingWindowsContainer = node else {
+                    return .fail(io.err("Only floating windows can be sticky. Tip: run 'layout floating' first"))
                 }
+                window.isSticky = true
                 return .succ
         }
     }
@@ -124,7 +123,7 @@ extension ConventionalWindowParentCases {
             case .h_tiles:     tilingContainerOrNil.map { $0.layout == .tiles && $0.orientation == .h } == true
             case .v_tiles:     tilingContainerOrNil.map { $0.layout == .tiles && $0.orientation == .v } == true
             case .tiling:      tilingContainerOrNil != nil
-            case .floating:    floatingWindowsContainerOrNil != nil
+            case .floating:    floatingWindowsContainerOrNil != nil && window?.isSticky != true
             case .sticky:      floatingWindowsContainerOrNil != nil && window?.isSticky == true
         }
     }

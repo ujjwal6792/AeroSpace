@@ -50,9 +50,9 @@ Possible values:
 * `tiles|accordion` - Change tiling layout but preserve orientation
 * `horizontal|vertical` - Change orientation but preserve layout
 * `tiling|floating` - Toggle between floating/tiling mode
-* `sticky` - Toggle sticky mode of a floating window.
+* `sticky` - Make a floating window sticky.
 Sticky windows stay visible on every workspace, and focusing them doesn't switch workspaces.
-`layout tiling` clears sticky mode
+`layout floating` and `layout tiling` make the window non-sticky, so `layout floating sticky` toggles sticky mode
 +
 If several `<target-layout>` are supplied, then the first one that doesn't describe the currently active layout is applied.
 
