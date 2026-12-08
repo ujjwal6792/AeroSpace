@@ -1,3 +1,59 @@
+# ujjwal6792/AeroSpace (personal fork)
+
+Personal fork of [nikitabobko/AeroSpace](https://github.com/nikitabobko/AeroSpace), released through the
+[ujjwal6792/homebrew-tap](https://github.com/ujjwal6792/homebrew-tap) Homebrew tap. For anything not listed here,
+the upstream README below and the [upstream docs](https://nikitabobko.github.io/AeroSpace/guide) apply.
+
+```sh
+brew tap ujjwal6792/tap
+brew trust --tap ujjwal6792/tap   # Homebrew requires trusting third-party taps
+brew install --cask ujjwal6792/tap/aerospace
+```
+
+Builds are signed with a self-signed certificate. macOS asks for Accessibility permission once, and keeps it across
+updates because every release uses the same certificate.
+
+### Branches
+
+- **`stable`** (default, released): the last upstream release, `v0.21.3-Beta`, plus backported fixes.
+- **`main`**: upstream `main` plus the release workflow. Not released: upstream `main` is mid-refactor and crashed
+  in daily use.
+
+### What `stable` adds to v0.21.3-Beta
+
+- Fix for the `MacWindow is already unbound` crash when `focus` runs while floating windows are present
+  (upstream `75b4af97`, `8b7447e5`).
+- `on-window-detected` `layout floating` no longer leaves the window at its tile position
+  (upstream PR [#2220](https://github.com/nikitabobko/AeroSpace/pull/2220)).
+- `focus` lands on the requested window rather than another window of the same app
+  ([#2213](https://github.com/nikitabobko/AeroSpace/pull/2213)).
+- Finder Quick Look is treated as a popup (upstream `056676ab`).
+- Smaller fixes: upstream `0dd8d95d`, `10027372`, `167a0cf7`, `39e51904` and PRs
+  [#2232](https://github.com/nikitabobko/AeroSpace/pull/2232), [#2299](https://github.com/nikitabobko/AeroSpace/pull/2299).
+- **`layout sticky`**: a sticky floating window keeps its position on every workspace, and focusing it doesn't
+  switch workspaces. `layout floating` or `layout tiling` clears it, so `layout floating sticky` toggles. Based on
+  upstream PR [#2083](https://github.com/nikitabobko/AeroSpace/pull/2083) (upstream tracks the feature in
+  [#2](https://github.com/nikitabobko/AeroSpace/issues/2)). macOS doesn't let AeroSpace keep another app's window
+  above the active app, so a sticky window can still be covered.
+
+  ```toml
+  [[on-window-detected]]
+  if.app-id = 'com.apple.finder'
+  run = ['layout floating', 'layout sticky']
+  ```
+
+Every backported commit names its source (`cherry picked from …` or a `Backported-from:` trailer):
+`git log v0.21.3-Beta..stable`.
+
+### Releasing
+
+```sh
+gh workflow run release -R ujjwal6792/AeroSpace --ref stable   # tests, build, sign, GitHub release, tap update
+gh workflow run release -R ujjwal6792/AeroSpace --ref stable -f runner=macos-15-intel   # if the job is never picked up
+```
+
+---
+
 # AeroSpace Beta [![Build](https://github.com/nikitabobko/AeroSpace/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/nikitabobko/AeroSpace/actions/workflows/build.yml)
 
 <img src="./resources/Assets.xcassets/AppIcon.appiconset/icon.png" width="40%" align="right">
