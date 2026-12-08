@@ -5,7 +5,12 @@ Fork of [nikitabobko/AeroSpace](https://github.com/nikitabobko/AeroSpace). Upstr
 ## Fork releases
 
 - Branches:
-  - `stable` (released to the tap): last upstream release tag plus backported fixes. Currently `v0.21.3-Beta` + upstream `75b4af97`, `8b7447e5` (focus command crash).
+  - `stable` (released to the tap): last upstream release tag plus backported fixes. Currently `v0.21.3-Beta` plus:
+    - upstream `75b4af97`, `8b7447e5` (focus command crash), `0dd8d95d`, `10027372`, `056676ab` (Finder Quick Look as popup), `167a0cf7`
+    - upstream PRs #2220 (`layout floating` in on-window-detected), #2213, #2232, #2299
+    - `layout sticky` for floating windows (port of rejected upstream PR #2083, extended with tests; upstream tracks the feature in #2)
+    - Commits carry `(cherry picked from …)`, `Backported-from:` and `Backport-note:` trailers; list them with `git log v0.21.3-Beta..stable`.
+  - Releases on `stable` run `./test.sh` first.
   - `main`: upstream `main` plus the release workflow. Upstream main carries in-progress refactors and crashed in daily use (`workspaceMonitorInfo` orDie, Dec 2026), so it isn't released by default.
 - Sync `main` with upstream: `gh repo sync ujjwal6792/AeroSpace` (or `git fetch upstream && git merge upstream/main`). Rebase `stable` onto a new upstream release tag when one ships.
 - Release: `gh workflow run release -R ujjwal6792/AeroSpace --ref stable` (`.github/workflows/release.yml`; it differs per branch). It builds on GitHub Actions, publishes a GitHub release and pushes `Casks/aerospace.rb` to [ujjwal6792/homebrew-tap](https://github.com/ujjwal6792/homebrew-tap).
