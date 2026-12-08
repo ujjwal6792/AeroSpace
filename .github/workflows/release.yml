@@ -15,6 +15,11 @@ on:
         description: 'Version without the "v" prefix. Default: <last upstream tag>-<branch>.<yyyymmdd>.<short sha>'
         required: false
         default: ''
+      runner:
+        description: 'GitHub-hosted runner. Try another one when the job is never picked up (macOS runner capacity)'
+        type: choice
+        options: [macos-26, macos-15, macos-15-intel]
+        default: macos-26
 
 concurrency:
   group: release
@@ -28,7 +33,7 @@ env:
 jobs:
   release:
     name: release
-    runs-on: macos-26 # v0.21.3-Beta builds with Xcode 26
+    runs-on: ${{ inputs.runner }} # v0.21.3-Beta builds with Xcode 26, available on all options
     permissions:
       contents: write
     steps:
