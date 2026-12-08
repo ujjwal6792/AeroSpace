@@ -1,0 +1,137 @@
+name: release
+
+# Builds a signed release from the dispatched ref, publishes it as a GitHub release
+# and pushes the generated cask to https://github.com/ujjwal6792/homebrew-tap
+#
+# Required secrets:
+# - CODESIGN_P12_BASE64, CODESIGN_P12_PASSWORD: self-signed "aerospace-codesign-certificate" identity.
+#   A stable identity keeps the macOS Accessibility permission across updates
+# - TAP_DEPLOY_KEY: private SSH key of a write deploy key on ujjwal6792/homebrew-tap
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without the "v" prefix. Default: <last upstream tag>-<branch>.<yyyymmdd>.<short sha>'
+        required: false
+        default: ''
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  AEROSPACE_VERBOSE_BUILD: 1
+  SWIFTPM_WARNINGS_AS_ERRORS: 1
+  TAP_REPO: ujjwal6792/homebrew-tap
+
+jobs:
+  release:
+    name: release
+    runs-on: macos-26 # v0.21.3-Beta builds with Xcode 26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0 # `git describe` needs the tags
+      - run: git fetch --tags --force https://github.com/nikitabobko/AeroSpace.git # The fork doesn't carry upstream tags
+      - run: ./.github/gh-actions-runner-xcode-select.sh
+      - run: brew install bash fish xcbeautify swiftly
+      - run: swiftly init --skip-install --assume-yes --verbose && swiftly install
+      - run: swiftly run swift --version
+
+      - name: Compute version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if test -n "$INPUT_VERSION"; then
+              version="$INPUT_VERSION"
+          else
+              base="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-main.*' --exclude '*-stable.*')"
+              version="${base#v}-$GITHUB_REF_NAME.$(date -u +%Y%m%d).$(git rev-parse --short=7 HEAD)"
+          fi
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+              echo "Tag v$version already exists" > /dev/stderr
+              exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - name: Import codesign certificate
+        env:
+          CODESIGN_P12_BASE64: ${{ secrets.CODESIGN_P12_BASE64 }}
+          CODESIGN_P12_PASSWORD: ${{ secrets.CODESIGN_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/codesign.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          base64 --decode <<< "$CODESIGN_P12_BASE64" > "$RUNNER_TEMP/codesign.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/codesign.p12" -k "$keychain" -P "$CODESIGN_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          # Self-signed certificates must be trusted for codesigning, otherwise Xcode doesn't consider them valid
+          security find-certificate -c aerospace-codesign-certificate -p "$keychain" > "$RUNNER_TEMP/codesign.pem"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/codesign.pem"
+          rm "$RUNNER_TEMP/codesign.p12"
+          security find-identity -v -p codesigning "$keychain"
+
+      - name: './build-release.sh'
+        run: ./build-release.sh --build-version "${{ steps.version.outputs.version }}"
+      - run: test ! -f ./.release/xcodebuild.log || cat ./.release/xcodebuild.log
+        if: ${{ always() }}
+      - name: Verify signature
+        run: |
+          set -euo pipefail
+          codesign -dvvv .release/AeroSpace.app 2>&1 | grep -E '^(Identifier|Authority)='
+          codesign -d -r- .release/AeroSpace.app
+          codesign --verify --strict .release/AeroSpace.app
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "v$VERSION" \
+              --target "$GITHUB_SHA" \
+              --title "v$VERSION" \
+              --notes "Built from $GITHUB_SHA. Upstream: https://github.com/nikitabobko/AeroSpace" \
+              --latest \
+              ".release/AeroSpace-v$VERSION.zip"
+
+      - name: Update homebrew tap
+        env:
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ./script/build-brew-cask.sh \
+              --cask-name aerospace \
+              --zip-uri "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/AeroSpace-v$VERSION.zip" \
+              --build-version "$VERSION"
+          sed -i '' "s|homepage \"https://github.com/nikitabobko/AeroSpace\"|homepage \"https://github.com/$GITHUB_REPOSITORY\"|" .release/aerospace.rb
+          cat .release/aerospace.rb
+
+          eval "$(ssh-agent -s)"
+          ssh-add - <<< "$TAP_DEPLOY_KEY"
+          mkdir -p ~/.ssh && ssh-keyscan github.com >> ~/.ssh/known_hosts 2> /dev/null
+          git clone "git@github.com:$TAP_REPO.git" "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Casks"
+          cp .release/aerospace.rb "$RUNNER_TEMP/tap/Casks/aerospace.rb"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Casks/aerospace.rb
+          git commit -m "aerospace $VERSION"
+          git push origin HEAD
+          ssh-agent -k
+
+      - name: Clean up keychain
+        if: ${{ always() }}
+        run: security delete-keychain "$RUNNER_TEMP/codesign.keychain-db" || true
